@@ -2,6 +2,10 @@
 
 **Every voice has a grain.**
 
+In [0.1.0](docs/release-0.1.0.md), check the [finished post](docs/finished-copy.md)
+against its destination counter. Try the paired [release](examples/synthetic/release-review.md)
+and [game UI](examples/synthetic/game-review.md) examples for Russian and English.
+
 Write and edit with an author voice in **Claude or Codex**. The assistant in your
 current session writes the text; Quillgrain supplies versioned voice rules,
 selected examples, and deterministic draft checks. Install it as an agent skill,
@@ -63,7 +67,7 @@ See [contracts and composition](docs/voice-pack-format.md),
 Technical checks establish structural properties; human review determines voice
 quality. Optional Scriptorium observations retain their native units and nulls.
 
-Version 0.1.0rc5 supports explicitly bound private corpus repositories and voice v2
+Version 0.1.0 supports explicitly bound private corpus repositories and voice v2
 references, while retaining voice/context v1 compatibility. Approved sources can
 live in a separate PRIVATE data repository with local checks and no CI. Builds pin
 exact revisions/fragments; exports embed selected examples and work offline.

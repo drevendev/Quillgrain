@@ -46,6 +46,20 @@ function nav(){const count=doneCount(progress),n=el('nav',{class:'round-nav','ar
 function selectionGroup(name,items,current,onchange){const group=el('div',{class:'selection'});for(const[value,label]of items)group.append(el('label',{},el('input',{type:'radio',name,value,checked:current===value,onchange:()=>{onchange(value);save();}}),label));return group;}
 function render(){updateHeader();const count=doneCount(progress);if(view===null&&count===20){complete();return;}if(view===null&&count===10&&!progress.block2_acknowledged){app.replaceChildren(el('section',{class:'intro'},el('span',{class:'finished'},'Первый блок завершён'),el('h1',{},'Десять заданий позади.'),el('p',{},'Оценки сохранены. Можно сделать перерыв — соответствия пока остаются закрытыми.'),el('div',{class:'actions'},button('Продолжить второй блок',()=>{progress.block2_acknowledged=true;save();render();}),button('Экспортировать прогресс',exportAnswers,true))));return;}
 const i=view??count,c=bundle.cases[i];assert(c,'Нет такого задания');const existing=progress.rounds[i],locked=!!existing?.round_committed_at,phase2=!!existing;const q=existing?.quality||draftFor(c);app.replaceChildren(nav(),el('span',{class:'eyebrow'},`Задание ${i+1} из 20 · Блок ${i<10?1:2}`),el('h1',{},phase2?'Выбери и предположи происхождение':'Четыре текста. Один смысл.'),el('p',{class:'meta'},c.purpose),el('section',{class:'factcard'},el('h2',{},'Что должно остаться по смыслу'),el('ul',{},c.anchors.map(a=>el('li',{},a)))));
+const same=new Map();
+for(const v of c.cards){
+ if(!same.has(v.text))same.set(v.text,[]);
+ same.get(v.text).push(v);
+}
+for(const group of same.values()){
+ if(group.length<2)continue;
+ const labels=group.map(v=>v.label).join(' / ');
+ app.append(el('p',{class:'meta'},`${labels} совпадают дословно. Выбор одного из них будет общим, догадки об этих карточках исключены из точности.`));
+ if(!phase2)app.append(button(`Повторить оценки ${group[0].label} для совпадающих карточек`,()=>{
+  for(const v of group.slice(1))q[v.id].scores=structuredClone(q[group[0].id].scores);
+  save();render();
+ },true));
+}
 if(!phase2){const tabs=el('div',{class:'mobile-tabs'});for(const v of c.cards)tabs.append(button(v.label,()=>{mobileCard=v.label;document.querySelectorAll('[data-card]').forEach(n=>n.classList.toggle('mobile-active',n.getAttribute('data-card')===mobileCard));},true));app.append(tabs);}app.append(el('div',{class:phase2?'cards compact-cards':'cards'},c.cards.map(v=>card(c,v,q[v.id],phase2,phase2))));
 if(!phase2){app.append(el('div',{class:'toolbar'},el('p',{class:'meta'},'Оцени все четыре варианта. Для точности доступно «Н/О».'),button('Зафиксировать оценки',()=>{commitQuality(bundle,progress,q);view=null;save();render();})));}
 else if(locked){app.append(el('div',{class:'phase-panel'},el('p',{class:'locked'},'Раунд зафиксирован. Его оценки и догадки остаются без изменений.'),el('p',{},`Предпочтение: ${existing.preference==='tie'?'равноценны':existing.preference==='none'?'ни один':existing.preference}`),button(count===20?'К завершению':'К текущему заданию',()=>{view=null;render();})));}
@@ -59,6 +73,9 @@ function complete(){updateHeader();app.replaceChildren(el('section',{class:'intr
 function reportTable(headers,rows){return el('div',{class:'table-wrap'},el('table',{},el('thead',{},el('tr',{},headers.map(t=>el('th',{},t)))),el('tbody',{},rows.map(row=>el('tr',{},row.map(t=>el('td',{},t)))))));}
 function sourceCaption(k){const p=k.provenance||{},block=el('div',{});block.append(el('p',{},'Источник: '+(typeof p==='string'?p:p.work_locator||p.url||p.local_path||'Указан в локальном ключе')));if(p.published_at)block.append(el('p',{},'Дата публикации: '+p.published_at));if(p.canon_status)block.append(el('p',{},'Статус: '+p.canon_status));if(p.translation===false)block.append(el('p',{},'Взят существующий русский отрывок без перевода.'));const a=k.authorship||'';block.append(el('p',{class:'meta'},'История авторства: '+(a.startsWith('AI-assisted')?'Проектный черновик с участием ИИ; точная история создания не проверена.':a.startsWith('Existing owner-authorized')?'Существующий игровой замысел; вклад человека и ИИ независимо не установлен.':a==='unknown'?'Не установлена. Публикация сама по себе не подтверждает создание текста без ИИ.':a==='synthetic'?'Вымышленный технический пример.':a)));return block;}
 function reportDetails(report){
+if(report.guesses.excluded_identical || report.other_preferences.ambiguous){
+  app.append(el('p',{},`Совпадающие тексты. Неоднозначных предпочтений — ${report.other_preferences.ambiguous||0}. Исключено назначений — ${report.guesses.excluded_identical}. Для угадывания всех ролей пригодно раундов — ${report.guesses.exact_eligible_rounds}.`));
+}
 const dist=el('details',{class:'report-case'},el('summary',{},'Распределения оценок и пропуски'));
 for(const a of ARMS)dist.append(el('h3',{},ROLES[a]),reportTable(['Шкала','1','2','3','4','5','Нет оценки'],AXES.map(axis=>{const d=report.axes[a][axis];return[TITLES[axis],...[1,2,3,4,5].map(n=>d.distribution[n]),d.missing];})));app.append(dist);
 const paired=el('details',{class:'report-case'},el('summary',{},'Парные различия в одном задании'));

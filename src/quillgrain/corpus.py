@@ -168,6 +168,8 @@ def prepare(selection, config, output):
     selected = [validate(item, "corpus-item") for item in selection if item["selection"] != "excluded"]
     by_work, by_hash, seen_ids, plans = {}, {}, set(), []
     for item in selected:
+        if item['extraction_profile'] != EXTRACTOR:
+            raise QGError("EXTRACTION_PROFILE_MIGRATION_REQUIRED", 3)
         if item["id"] in seen_ids or not re.fullmatch(r"[a-zA-Z0-9_.-]+", item["id"]):
             raise QGError("INVALID_OR_DUPLICATE_SOURCE_ID")
         seen_ids.add(item["id"])
@@ -189,7 +191,7 @@ def prepare(selection, config, output):
         if sha(raw) != item["raw_sha256"]:
             raise QGError("SOURCE_MUTATED", 3)
         text, ranges = extract(raw)
-        if item["extraction_profile"] != EXTRACTOR or sha(text.encode("utf-8")) != item["extracted_sha256"] or ranges != item["ranges"]:
+        if sha(text.encode("utf-8")) != item["extracted_sha256"] or ranges != item["ranges"]:
             raise QGError("EXTRACTION_MISMATCH", 3)
         if item["selection"] == "reference" and item["authorship"] not in ("owner_declared_human", "human_edited"):
             raise QGError("AUTHORSHIP_UNCONFIRMED", 3)

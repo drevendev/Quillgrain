@@ -176,6 +176,7 @@ def statistics_report(blind, answers, key):
     require([c['id'] for c in key['cases']] == [c['id'] for c in blind['cases']], 'DUEL_WRONG_KEY')
     samples = {a:{axis:[] for axis in AXES} for a in ARMS}
     favorites, preference_other = Counter(), Counter()
+    excluded_guesses = exact_eligible = 0
     confusion = {a:{g:0 for g in ARMS} for a in ARMS}
     pairs = {(a,b):{axis:[] for axis in AXES} for a,b in
              [('COMMON','MODEL_BASELINE'),('SELECTED','MODEL_BASELINE'),('SELECTED','COMMON')]
@@ -188,10 +189,12 @@ def statistics_report(blind, answers, key):
             break
         require(set(identities['identities']) == {c['id'] for c in case['cards']}, 'DUEL_WRONG_KEY')
         scores, by_label = {}, {}
+        same_text = {}
         for card in case['cards']:
             identity = identities['identities'][card['id']]
             require(identity['label'] == card['label'] and identity['sha256'] == sha(card['text'].encode('utf-8')), 'DUEL_WRONG_KEY')
             arm = identity['arm']; by_label[card['label']] = arm
+            same_text.setdefault(card['text'], []).append(card['label'])
             scores[arm] = record['quality'][card['id']]['scores']
             owner = record.get('owner_style',{}).get(card['id'])
             if owner is not None:owner_style[arm].append(owner)
@@ -201,22 +204,34 @@ def statistics_report(blind, answers, key):
             for axis, score in scores[arm].items():
                 if score is not None:samples[arm][axis].append(score)
         require(set(scores) == set(ARMS), 'DUEL_WRONG_KEY')
+        duplicates = [labels for labels in same_text.values() if len(labels) > 1]
+        ambiguous = {label for labels in duplicates for label in labels}
+        indistinct = {frozenset(by_label[label] for label in labels) for labels in duplicates}
         for (a,b), dimensions in pairs.items():
+            if any({a, b} <= members for members in indistinct):
+                continue
             for axis in AXES:
                 if scores[a][axis] is not None and scores[b][axis] is not None:
                     dimensions[axis].append(scores[a][axis]-scores[b][axis])
         favorite = record['preference']
-        if favorite in by_label:favorites[by_label[favorite]] += 1
+        if favorite in ambiguous:
+            preference_other['ambiguous'] += 1
+        elif favorite in by_label:favorites[by_label[favorite]] += 1
         else:preference_other[favorite] += 1
         guesses = record['guesses']
         if guesses:
             round_correct = 0
+            exact_eligible += not duplicates
             for label, guess in guesses.items():
+                if label in ambiguous:
+                    excluded_guesses += 1
+                    continue
                 actual = by_label[label]; confusion[actual][guess] += 1
                 attempted += 1; correct += actual == guess; round_correct += actual == guess
             exact += round_correct == 4
         else:abstained += 1
         rows.append({'case_id':case['id'], 'group':identities['group'], 'scores':scores,
+                     'identical_labels':duplicates, 'raw_preference':favorite, 'raw_guesses':guesses,
                      'recognition':record['recognition'], **identities.get('dimensions',{})})
     def slice_report(subset):
         return {'cases':len(subset),'axes':{a:{axis:describe(
@@ -237,7 +252,8 @@ def statistics_report(blind, answers, key):
             for axis,vals in dimensions.items()} for (a,b),dimensions in pairs.items()},
         'favorites':dict(favorites), 'decisive_favorite_cases':sum(favorites.values()), 'other_preferences':dict(preference_other),
         'favorite_shares':{a:favorites[a]/sum(favorites.values()) if sum(favorites.values()) else None for a in ARMS},
-        'guesses':{'attempted':attempted,'correct':correct,'exact_rounds':exact,'abstained_rounds':abstained,'confusion':confusion},
+        'guesses':{'attempted':attempted,'correct':correct,'exact_rounds':exact,'abstained_rounds':abstained,
+                   'excluded_identical':excluded_guesses,'exact_eligible_rounds':exact_eligible,'confusion':confusion},
         'slices':{'group':by_dimension('group',GROUPS),'recognition':by_dimension('recognition',('no','maybe','yes')),
                   'register':by_dimension('register',sorted({r.get('register','unspecified') for r in rows})),
                   'source_length':{'1–25':slice_report([r for r in rows if 1<=r.get('source_words',0)<=25]),

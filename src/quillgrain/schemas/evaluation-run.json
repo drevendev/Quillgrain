@@ -28,6 +28,10 @@
     "engine_version": {
       "type": "string"
     },
+    "context_build_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
     "pack_revisions": {
       "type": "array",
       "items": {
