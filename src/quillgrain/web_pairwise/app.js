@@ -57,7 +57,16 @@ if(typeof document!=='undefined'){
   for(const[value,label]of [['left',`← ${c.cards[0].label}`],['tie','Равно'],['right',`${c.cards[1].label} →`],['unknown','Не могу оценить']]){
    const disabled=locked||(c.identical&&['left','right'].includes(value));const input=el('input',{type:'radio',name:axis,value,checked:r.votes[axis]===value,disabled,onchange:()=>{r.votes[axis]=value;save();}});
    choices.append(el('label',{class:value==='unknown'?'unknown':'',title:value==='left'?'Левый текст лучше':value==='right'?'Правый текст лучше':label},input,label));
-  }f.append(choices);return f;
+  }
+  f.append(choices);
+  if(!locked && axis==='resemblance'){
+   f.append(button('Снять необязательную оценку',()=>{
+    delete r.votes[axis];
+    for(const input of choices.querySelectorAll('input'))input.checked=false;
+    save();
+   }));
+  }
+  return f;
  }
  function textCard(v,side){return el('article',{class:`text-card ${side}${mobile!=='both'&&mobile!==side?' mobile-hidden':''}`},el('div',{class:'card-head'},el('span',{class:'letter'},v.label),side==='left'?'Левый текст':'Правый текст'),el('div',{class:'prose',tabIndex:0,'aria-label':`Текст ${v.label}`},v.text));}
  function render(){assert(bundle,'Загрузи набор');header();notice.textContent='';const n=progress.rounds.length;if(view===null&&n===30){complete();return;}

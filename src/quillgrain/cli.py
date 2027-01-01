@@ -13,6 +13,7 @@ from .export import export
 from .skills import SKILL_ROOTS, install, verify_skill_context
 from .io import QGError, read_json, read_jsonl, sha, write_json, write_bytes, publish_bundle, canonical, safe_destination
 from .portable import metadata
+from .destination import check as check_destination
 
 
 def parser():
@@ -20,6 +21,10 @@ def parser():
     p.add_argument("--version", action="version", version=__version__)
     commands = p.add_subparsers(dest="command", required=True)
     commands.add_parser("doctor")
+    post = commands.add_parser("destination", help="Check a consumer count against the finished UTF-8 draft")
+    post.add_argument("--draft", type=Path, required=True)
+    post.add_argument("--brief", type=Path, required=True)
+    post.add_argument("--report", type=Path)
     lengths.arguments(commands.add_parser('length', help='Check total and per-part word budgets without generation'))
     sk = commands.add_parser('skill', help='Use Quillgrain inside the current writing assistant').add_subparsers(dest='action', required=True)
     si = sk.add_parser('install', help='Create a portable skill; no model server or API key needed')
@@ -165,6 +170,9 @@ def text(path):
 
 
 def run(a):
+    if a.command == 'destination':
+        return check_destination(a.draft.read_bytes(), read_json(a.brief),
+                                 read_json(a.report) if a.report else None)
     if a.command == 'length':
         try:
             return lengths.from_arguments(a)
@@ -371,6 +379,8 @@ def main(argv=None):
     try:
         result = run(parser().parse_args(argv))
         print(json.dumps(result, ensure_ascii=False, sort_keys=True))
+        if result.get("schema_version") == "quillgrain.destination/v1" and result["status"] != "PASS":
+            return 1
         if result.get('schema_version') == 'quillgrain.length/v1' and result['status'] == 'FAIL':
             return 1
         if result.get('schema_version') == 'quillgrain.length-plan/v1' and result['status'] == 'CONFLICT':

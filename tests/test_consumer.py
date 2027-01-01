@@ -27,3 +27,23 @@ def test_consumer_checks_assembly_not_only_self_hash(pack, save):
     ctx["build_id"] = digest({k:v for k,v in ctx.items() if k != "build_id"})
     with pytest.raises(QGError, match="PAYLOAD_MISMATCH"):
         bundle(ctx, lock)
+
+
+def test_scoped_delivery_inside_consumer_budget(pack, save):
+    template = pack["rules"][0]
+    pack["rules"] = [
+        {**template, "id":"owner", "priority":100, "required":True},
+        {**template, "id":"telegram", "priority":80, "scope":{"tags":["social.telegram"]}},
+        {**template, "id":"elsewhere", "scope":{"tags":["social.x"]}},
+        {**template, "id":"large", "instruction":"Synthetic detail. " * 500},
+    ]
+    path = save(pack)
+    options = dict(model_host="offline", register="maker_announcement", tags=["social.telegram"])
+    context, lock = compile_context(path, target="patchpitch", max_chars=1200, **options)
+    result = verify_bundle(bundle(context, lock), **options)
+    assert {r["id"] for r in result["rules_applied"]} == {"owner", "telegram"}
+    assert result["rules_omitted"] == [{"id":"large","reason":"budget"}]
+    with pytest.raises(QGError, match="VOICE_BUNDLE_SCHEMA"):
+        verify_bundle({**bundle(context, lock), "schema_version":"unknown"})
+    with pytest.raises(QGError, match="BUDGET_EXCEEDED"):
+        compile_context(path, target="patchpitch", max_chars=1, **options)

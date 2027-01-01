@@ -27,6 +27,8 @@ def context_members(context, lock):
 
 
 def skill_text(recipe, host):
+    instructions = files('quillgrain').joinpath('resources/SKILL.md').read_text(encoding='utf-8')
+    scope = instructions.split('### Editorial scope\n', 1)[1].split('### Coverage\n', 1)[0].strip()
     routes = '\n'.join(f"| {label} | `{r}` |" for r, label in recipe['registers'].items())
     notes = '\n'.join(recipe.get('instructions', []))
     return f'''---
@@ -63,6 +65,8 @@ On failed verification or denied host, stop applying the profile; do not relabel
 All paths in the manifest are relative to this skill folder.
 
 {notes}
+
+{scope}
 
 For an explicit word budget, count the actual draft with the bundled lengths.py:
 
@@ -126,6 +130,7 @@ def build(recipe_path, pack, bindings, output):
     engine = files('quillgrain')
     helpers = {name: engine.joinpath(name).read_bytes() for name in
                ('portable.py', 'portable_context.py', 'lengths.py', 'skill_profiles.py', 'compose.py', 'contracts.py', 'io.py')}
+    helpers['resources/SKILL.md'] = engine.joinpath('resources/SKILL.md').read_bytes()
     result = {}
     receipt = {'schema_version': 'quillgrain.skill-build/v1', 'recipe_digest': digest(recipe),
                'source_profiles': refs, 'engine_files': {k: sha(v) for k, v in helpers.items()}, 'hosts': {}}

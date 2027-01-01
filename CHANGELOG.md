@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0 — publication and editorial checks
+
+Check external length reports against exact final bytes, link roles and policy.
+Share bounded editing instructions across skill exports. Add bilingual editorial
+exercises. Bind new evaluation packets to context builds and give reviewers
+anonymous comparison groups. Refuse stale extraction profiles before reading
+content. Separate ambiguous four-card votes and let pairwise reviewers remove
+optional votes before committing. See [the release report](docs/release-0.1.0.md).
+
 ## 0.1.0rc5 — portable skills, editorial review and fiction plans
 
 Unify export/install host checks, give bound voices distinct skill names and

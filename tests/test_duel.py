@@ -16,7 +16,8 @@ def cases():
             purpose='Вымышленная заметка для технического теста.',rights={'local_use_reviewed':True},
             overlap_reviewed=True,provenance={'note':'Original synthetic test fixture.'},authorship='synthetic',variants={})
         for arm in ARMS:
-            out=text if arm=='ORIGINAL' else text+' Хорошая работа.'
+            out=text+{'ORIGINAL':'','MODEL_BASELINE':' Хорошая работа.',
+                      'COMMON':' Отличная работа.','SELECTED':' Прекрасная работа.'}[arm]
             v=dict(text=out,sha256=sha(out.encode()),sentences=2 if arm=='ORIGINAL' else 3,words=12,
                    status='ORIGINAL' if arm=='ORIGINAL' else 'MOCK')
             if arm!='ORIGINAL':v.update(raw_text=out,model='synthetic',model_digest='not-live',runtime='fixture',
@@ -40,6 +41,27 @@ def votes(blind, key, count=20):
             preference=next(v['label'] for v in c['cards'] if k['identities'][v['id']]['arm']=='SELECTED'),
             guesses={v['label']:k['identities'][v['id']]['arm'] for v in c['cards']},recognition='no'))
     return dict(schema_version='duel.session/v1',session_id=blind['session_id'],bundle_digest=blind['digest'],rounds=rounds)
+
+
+def test_indistinguishable_cards_keep_raw_votes_without_exclusive_wins(tmp_path):
+    data = cases()
+    for index, case in enumerate(data):
+        case['variants']['SELECTED'] = copy.deepcopy(case['variants']['COMMON'])
+        data[index] = freeze(case)
+    blind, key = make_session(data, tmp_path/'session', order_seed=0, mapping_seed=1, synthetic=True)
+    answers = votes(blind, key, 1)
+    original = copy.deepcopy(answers)
+    report = statistics_report(blind, answers, key)
+    assert answers == original
+    assert report['favorites'] == {} and report['other_preferences'] == {'ambiguous':1}
+    row = report['rows'][0]
+    assert row['raw_preference'] in row['identical_labels'][0]
+    assert row['raw_guesses'] == original['rounds'][0]['guesses']
+    assert report['paired']['SELECTED-COMMON']['clarity']['n'] == 0
+    assert row['scores']['SELECTED']['clarity'] == 5 and row['scores']['COMMON']['clarity'] == 3
+    assert report['guesses']['correct'] == report['guesses']['attempted'] == 2
+    assert report['guesses']['excluded_identical'] == 2
+    assert report['guesses']['exact_rounds'] == report['guesses']['exact_eligible_rounds'] == 0
 
 
 def test_balanced_unique_cases_and_no_key_in_blind(tmp_path):

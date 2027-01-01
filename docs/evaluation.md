@@ -20,6 +20,14 @@ not proof that the engine observed a model. Unknown seed/cost/model revision sta
 unknown. Raw runs are immutable through record; keep subsequent edits separately.
 Report rejects unequal input hashes or visible model/options inside a comparison.
 
+New B1 and B2 records carry the exact context build ID. Legacy records without
+that field still check context integrity, pack revisions and prompt content.
+An export with live samples includes `blind/groups.json` with anonymous groups,
+their sample files, completeness and a fresh review set ID. Only a full set of
+three LIVE arms is complete. Refer to a sample by both set ID and filename.
+The private key pins each file to a run ID and output hash. Re-export to a new
+directory to issue a separate review set. Preserve the previous set unchanged.
+
 The report creates randomized anonymous live samples and a separate private mapping
 key. Do not give the key to the reviewer. Filename blinding cannot hide every stylistic
 cue. Owner feedback decides resemblance, usefulness, factual/canon fidelity and editing

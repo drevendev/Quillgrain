@@ -36,6 +36,8 @@ def prepare(cases, output):
                        prompt_hash=sha(prompt.encode("utf-8")), raw_output=None, raw_output_hash=None,
                        edited_output=None, warnings=[], evaluator=None, human_decision=None,
                        status="NOT_RUN", quality_status="HUMAN_REVIEW_PENDING", session_id=None, independence=None)
+            if context:
+                run['context_build_id'] = context['build_id']
             validate(run, "evaluation-run")
             prefix = identity + '/' + arm + '/'
             members[prefix + 'prompt.md'] = prompt.encode('utf-8')
@@ -55,7 +57,9 @@ def verify_run(manifest):
         raise QGError('PROMPT_MUTATED', 3)
     if run['arm'] != 'B0':
         ctx = verify_context(read_json(manifest.parent / 'context.json'))
-        if ctx['packs'] != run['pack_revisions'] or not prompt.endswith(ctx['prompt_payload'].encode('utf-8')):
+        if (ctx['packs'] != run['pack_revisions']
+                or ctx['build_id'] != run.get('context_build_id', ctx['build_id'])
+                or not prompt.endswith(ctx['prompt_payload'].encode('utf-8'))):
             raise QGError('CONTEXT_RUN_MISMATCH', 3)
     if run['status'] != 'NOT_RUN':
         raw = (manifest.parent / 'raw-output.md').read_bytes()
@@ -90,6 +94,8 @@ def record(manifest, output, *, surface=None, model=None, session=None, independ
 
 def report(runs, output):
     records = [verify_run(p) for p in sorted(Path(runs).rglob('run.json'))]
+    if len({r['id'] for r in records}) != len(records):
+        raise QGError("DUPLICATE_RUN_ID", 3)
     counts = dict(Counter(r["status"] for r in records))
     groups = {}
     for run in records:
@@ -109,10 +115,20 @@ def report(runs, output):
     key = []
     live = [r for r in records if r["status"] == "LIVE"]
     random.SystemRandom().shuffle(live)
+    anonymous = {}
     for index, run in enumerate(live, 1):
         name = f"sample-{index:02d}.md"
         members['blind/' + name] = run['raw_output'].encode('utf-8')
-        key.append({"file": name, "run_id": run["id"]})
+        group = anonymous.setdefault(run['group_id'], {'id': len(anonymous) + 1, 'files': []})
+        group['files'].append(name)
+        key.append({"file": name, "run_id": run["id"], "raw_output_hash": run["raw_output_hash"]})
+    for identity, entry in anonymous.items():
+        group = groups[identity]
+        entry['complete'] = (len(group) == 3 and len(entry['files']) == 3
+                             and {r['arm'] for r in group} == {'B0', 'B1', 'B2'})
+    if anonymous:
+        members['blind/groups.json'] = canonical({'review_set_id': summary['review_set_id'],
+                                                   'groups': list(anonymous.values())})
     members['review-key.private.json'] = canonical(key)
     publish_bundle(output, members)
     return summary
